@@ -1,7 +1,7 @@
 // Plumbline email function (Supabase Edge Function). Sends invites, reminders, team invites and "finished" notices through Resend.
 // Every permission check lives in the database functions it calls (see supabase/setup.sql).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { personEmail, teamInviteEmail, finishedEmail, reportKeyEmail, boardEmail, releasedEmail, feedbackEmail } from "./templates.js";
+import { personEmail, teamInviteEmail, finishedEmail, reportKeyEmail, boardEmail, selfShareEmail, releasedEmail, feedbackEmail } from "./templates.js";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -89,6 +89,14 @@ Deno.serve(async (req) => {
       // A team that turned faith questions off has no gifts section, so the email doesn't mention gifts
       const { data: faith } = (data ?? []).length ? await admin.rpc("pl_viewer_faith", { p_id: body.id }) : { data: true };
       for (const r of data ?? []) (await send(r.email, null, boardEmail({ ...r, faith: faith !== false }, site))) ? sent++ : failed++;
+      return json({ sent, failed });
+    }
+    if (body.action === "self_share") {
+      // Should I plant?: he shares his own report with someone he just added (checked by his sign-in and his own assessment)
+      if (typeof body.caseId !== "string" || typeof body.id !== "string") return json({ sent: 0 });
+      const { data, error } = await user.rpc("pl_self_viewer_email", { p_case: body.caseId, p_id: body.id });
+      if (error) return json({ error: error.message }, 403);
+      for (const r of data ?? []) (await send(r.email, null, selfShareEmail(r, site))) ? sent++ : failed++;
       return json({ sent, failed });
     }
     if (body.action === "report_key") {

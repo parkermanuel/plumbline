@@ -5,7 +5,7 @@ import { chromium } from "playwright";
 import { readFileSync, writeFileSync } from "fs";
 import { execSync } from "child_process";
 import { makeDb } from "./sql.test.mjs";
-import { personEmail, teamInviteEmail, finishedEmail, reportKeyEmail } from "../supabase/functions/plumbline-email/templates.js";
+import { personEmail, teamInviteEmail, finishedEmail, reportKeyEmail, selfShareEmail } from "../supabase/functions/plumbline-email/templates.js";
 
 export const SITE = process.env.PL_SITE || "http://127.0.0.1:5175";
 
@@ -124,12 +124,15 @@ async function fnEmail(route) {
     } else if (body.action === "report_key") {
       rows = (await asService(() => db.query(`select * from public.pl_report_key_email(${lit(body.token)})`))).rows;
       rows.forEach((r) => emails.push({ to: r.email, ...reportKeyEmail(r, SITE), kind: "report_key" }));
+    } else if (body.action === "self_share") {
+      rows = (await asUser(uid, () => db.query(`select * from public.pl_self_viewer_email(${lit(body.caseId)}, ${lit(body.id)})`))).rows;
+      rows.forEach((r) => emails.push({ to: r.email, ...selfShareEmail(r, SITE), kind: "self_share" }));
     }
     return json(200, { sent: rows.length, skipped: (body.ids?.length || 0) - rows.length });
   } catch (err) { return json(403, { error: err.message }); }
 }
 
-export const b = await chromium.launch();
+export const b = await chromium.launch(process.env.PL_CHROME ? { executablePath: process.env.PL_CHROME } : {});  // PL_CHROME: use an installed Chrome when Playwright's own browser can't be downloaded
 export const errs = [];
 export async function device(who, width = 1100) {
   const ctx = await b.newContext({ viewport: { width, height: 900 } });

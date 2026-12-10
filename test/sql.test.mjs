@@ -55,6 +55,8 @@ export async function makeDb() {
   await db.exec(updShare); await db.exec(updShare);
   const updTeamFix = readFileSync(new URL("../supabase/update-2026-10-30-teams-fixes.sql", import.meta.url), "utf8");
   await db.exec(updTeamFix); await db.exec(updTeamFix);
+  const updSelfShare = readFileSync(new URL("../supabase/update-2026-12-10-self-share.sql", import.meta.url), "utf8");
+  await db.exec(updSelfShare); await db.exec(updSelfShare);
   // The existing payment checks run as a day after the free beta; the beta itself is checked on its own below.
   await db.exec(`select set_config('pl.today', '${process.env.PL_TODAY || "2027-02-01"}', false)`);
   return db;

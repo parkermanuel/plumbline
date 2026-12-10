@@ -1,4 +1,4 @@
-import { personEmail, teamInviteEmail, finishedEmail, reportKeyEmail, releasedEmail, feedbackEmail, boardEmail } from "../supabase/functions/plumbline-email/templates.js";
+import { personEmail, teamInviteEmail, finishedEmail, reportKeyEmail, releasedEmail, feedbackEmail, boardEmail, selfShareEmail } from "../supabase/functions/plumbline-email/templates.js";
 let fail = 0; const ok = (c, m) => { console.log(c ? "ok -" : "FAIL -", m); if (!c) fail++; };
 const base = { token: "a".repeat(64), network_name: "Front Range", sender_name: "Dana", planter_name: "Josh Kim", spouse_name: "Hannah Kim" };
 const p = personEmail("invite", { ...base, role: "planter", name: "Josh Kim" }, "https://plumblineassessment.com");
@@ -45,6 +45,8 @@ const ct = teamInviteEmail({ token: "b".repeat(64), role: "admin", network_name:
 ok(ct.text.includes("helps teams grow together") && !/assess/.test(ct.text), "co-leader invite for a Teams organization says it helps teams grow together");
 const bf = boardEmail({ token: "c".repeat(64), owner_name: "Ava Stone", name: "Bob", faith: false }, "https://x"), bg = boardEmail({ token: "c".repeat(64), owner_name: "Ava Stone", name: "Bob" }, "https://x");
 ok(!/gifts/.test(bf.text) && bf.text.includes("their strengths and health") && /gifts/.test(bg.text), "board email leaves out gifts when faith is off");
+const ss = selfShareEmail({ token: "d".repeat(64), owner_name: "Darren Enns", name: "James H" }, "https://x");
+ok(ss.subject === "Darren shared his Plumbline report with you" && ss.html.includes("/b/" + "d".repeat(64)) && ss.text.includes("James, Darren shared") && /never any one person's answers/.test(ss.text), "Should I plant? share email: his report link, and says references show only as an average");
 const fp = finishedEmail({ person_name: "Ava Stone", person_role: "planter", planter_name: "Ava Stone", case_id: "c3", all_done: true, purpose: "team", team_name: "Staff", team_id: "t_1" }, "https://x");
 ok(!/report is ready|report|ready/i.test(fp.subject + fp.text.split("\n").slice(0, 4).join(" ")) && /Ava Stone finished/.test(fp.text), "Teams finished email for a private report: just 'finished', no hint of a report for the leader");
 const fs = finishedEmail({ person_name: "Ava Stone", person_role: "planter", planter_name: "Ava Stone", case_id: "c3", all_done: true, purpose: "team", team_name: "Staff", team_id: "t_1", leader_sees: true }, "https://x");
