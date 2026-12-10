@@ -60,6 +60,27 @@ ok(!JSON.stringify(three).includes("secret"), "written comments never come back"
 ok((await as(ME, () => q(`select id from public.participants where case_id=$1 and role='reference'`, [cid]))).length === 0, "he can't read any one reference's row");
 ok(/Not allowed/.test(await err(OTHER, `select public.pl_self_ref_averages($1)`, [cid])), "nobody else gets the averages");
 
+// Share his report with his pastor or a coach (10 Dec 2026): read-only link, his report and the reference averages only
+await as(null, () => q(`select public.pl_self_share($1, true)`, [tok.spouse]));  // she has shared with him, not with anyone else
+ok(/Finish your assessment first/.test(await err(OTHER, `select public.pl_self_viewers_add($1,'x@y.com','X')`, [cid])) && (await q(`select count(*)::int as n from public.report_viewers`))[0].n === 0, "nobody else can share his report");
+ok(/permission denied/.test(await err(null, `select public.pl_self_viewers_list($1)`, [cid])), "and not without signing in");
+ok(/email/.test(await err(ME, `select public.pl_self_viewers_add($1,'not-an-email','X')`, [cid])), "a bad email address is refused");
+const vid = (await as(ME, () => q(`select public.pl_self_viewers_add($1,' Pastor@X.com ','James Hoxworth') as id`, [cid])))[0].id;
+const vlist = (await as(ME, () => q(`select public.pl_self_viewers_list($1) as j`, [cid])))[0].j;
+ok(vlist.length === 1 && vlist[0].email === "pastor@x.com" && vlist[0].name === "James Hoxworth", "he adds his pastor and sees who has his report");
+ok((await as(OTHER, () => q(`select public.pl_self_viewers_list($1) as j`, [cid])))[0].j.length === 0, "someone else sees nobody on that list");
+const mail = await as(ME, () => q(`select * from public.pl_self_viewer_email($1,$2)`, [cid, vid]));
+ok(mail.length === 1 && mail[0].email === "pastor@x.com" && mail[0].owner_name === "Ryan Holland" && /^[a-f0-9]{20,}$/.test(mail[0].token), "the email function gets his pastor's private link");
+ok(/Not allowed/.test(await err(OTHER, `select * from public.pl_self_viewer_email($1,$2)`, [cid, vid])), "only for him");
+ok(/permission denied/.test(await err(ME, `select public.pl_ref_averages($1)`, [cid])) && /permission denied/.test(await err(null, `select public.pl_ref_averages($1)`, [cid])), "the unchecked averages can't be called from outside");
+const vrep = (await as(null, () => q(`select public.pl_viewer_report($1) as j`, [mail[0].token])))[0].j;
+ok(vrep && vrep.viewer === true && vrep.sharedBy === "Ryan Holland" && vrep.case.purpose === "self" && vrep.me.likert.a === 4, "his pastor opens his report with the link, no account needed");
+ok(vrep.other === null && !JSON.stringify(vrep).includes("for the leader") && !vrep.me.privateNote && !vrep.me.safety, "never his wife's part (even though she shared with him), a private note or safety answers");
+ok(vrep.refs.ready === true && Number(vrep.refs.items.rf_call.avg) === 4 && !JSON.stringify(vrep).includes("secret"), "with the same reference averages he sees, never their words");
+ok((await as(null, () => q(`select public.pl_viewer_report($1) as j`, [tok.planter])))[0].j === null && (await as(null, () => q(`select public.pl_viewer_report($1) as j`, [tok.spouse])))[0].j === null, "his own link and his wife's link don't open the shared view");
+ok((await as(OTHER, () => q(`select public.pl_self_viewers_remove($1,$2) as r`, [cid, vid])))[0].r === false, "someone else can't take it back for him");
+ok((await as(ME, () => q(`select public.pl_self_viewers_remove($1,$2) as r`, [cid, vid])))[0].r === true && (await as(null, () => q(`select public.pl_viewer_report($1) as j`, [mail[0].token])))[0].j === null, "he takes it back and the link stops working");
+
 // A normal network case is unchanged
 const ncid = (await as(ME, () => q(`insert into public.cases(network_id, created_by, planter_name, spouse_name, married) values ($1,$2,'Josh','Hannah',true) returning id`, [nid, ME])))[0].id;
 ok((await as(ME, () => q(`select role from public.participants where case_id=$1`, [ncid]))).length === 2, "network assessments still show the leader everyone");

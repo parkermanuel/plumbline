@@ -178,6 +178,21 @@ export function boardEmail(r, site) {
   }) };
 }
 
+// Should I plant? (owner, 10 Dec 2026): he shares his own report with his pastor, a coach or a network leader
+export function selfShareEmail(r, site) {
+  const link = `${site}/b/${r.token}`;
+  const owner = esc(first(r.owner_name)) || "Someone";
+  const nm = esc(first(r.name));
+  return { subject: `${owner} shared his Plumbline report with you`, ...layout({
+    preheader: `${owner} is asking whether he should plant a church, and wants you to see his report.`,
+    heading: nm ? `${nm}, ${owner} shared his report with you` : `${owner} shared his report with you`,
+    paragraphs: [`${owner} took Plumbline's "Should I plant?" assessment: calling, character, health, leadership and how he's wired. He chose to share his report with you so you can talk it through with him.`,
+      "You'll see his report and the average of what his references said, never any one person's answers. It's read-only and made for you alone, so please don't forward this email. He can take it back any time."],
+    button: { href: link, label: `Open ${owner}'s report` },
+    footer: `You're getting this because ${owner} added your email to share his Plumbline report. If you weren't expecting it, you can ignore this email.`, site,
+  }) };
+}
+
 // When the leader releases reports (owner, 28 Oct 2026): each person gets their own link. Replies go to the leader.
 export function releasedEmail(r, site) {
   const link = `${site}/t/${r.token}`;
